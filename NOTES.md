@@ -66,3 +66,12 @@ unity command console status
 
 - Mesurer les performances en build WebGL, surtout sur mobile : la scène fait ~1 million de sommets (dont ~55 % d'herbe et de fleurs). Réduire la densité sur mobile si besoin.
 - Personnaliser le personnage selon les idées de Rose (couleurs, tenue).
+
+## Étape 2 (9 décembre 2026) : build WebGL pour GitHub Pages
+
+- Script : `Assets/Editor/WebGLBuild.cs` (menu *Build > WebGL (GitHub Pages)*), lancé dans l'éditeur ouvert par
+  `unity command script run --detach --file AgentScripts/RunWebGLBuild.cs --entry RunWebGLBuild.Go --timeout 3000` puis `unity job wait <id>`.
+- Sortie : `docs/` (+ `docs/.nojekyll`), Gzip + Decompression Fallback (GitHub Pages n'envoie pas l'en-tête Content-Encoding).
+- Taille : 27 Mo (`.data` 16,9 Mo, `.wasm` 10,4 Mo). Premier build ~4 min, bascule de plateforme comprise. 0 erreur.
+- Testé en local (serveur HTTP sur `docs/`) : la scène se charge et s'affiche dans le navigateur, sans erreur console.
+- GitHub Pages : dépôt public, puis *Settings > Pages > Deploy from a branch > main / docs*. URL attendue : https://keewee-ia-corp.github.io/RoseGame/
