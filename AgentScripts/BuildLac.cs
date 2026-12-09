@@ -1212,19 +1212,68 @@ public static class BuildLac
         cc.slopeLimit = 42f;
         go.AddComponent<ThirdPersonController>();
 
-        // silhouette provisoire (remplacée plus tard par un personnage animé)
-        var mb = new MB(1);
-        var rnd = new System.Random(3);
-        Prism(mb, new Vector3(0f, 0.05f, 0f), new Vector3(0f, 1.0f, 0f), 0.36f, 0.24f, 10, C.Rose, 0, true);   // robe
-        Prism(mb, new Vector3(0f, 1.0f, 0f), new Vector3(0f, 1.25f, 0f), 0.24f, 0.2f, 10, C.Pink, 0, true);    // buste
-        Blob(mb, new Vector3(0f, 1.47f, 0f), new Vector3(0.21f, 0.23f, 0.21f), C.Cream, rnd, 0.03f);           // tête
-        Blob(mb, new Vector3(0f, 1.56f, -0.04f), new Vector3(0.23f, 0.17f, 0.23f), C.BarkD, rnd, 0.05f);      // cheveux
-        Blob(mb, new Vector3(0.08f, 1.5f, 0.19f), Vector3.one * 0.035f, C.BarkD, rnd, 0f);                     // yeux
-        Blob(mb, new Vector3(-0.08f, 1.5f, 0.19f), Vector3.one * 0.035f, C.BarkD, rnd, 0f);
-        Blob(mb, new Vector3(0.12f, 1.62f, 0.1f), Vector3.one * 0.06f, C.Red, rnd, 0.1f);                       // fleur dans les cheveux
-        var mesh = SaveMesh(mb.ToMesh("Joueur"));
-        var vis = MeshObject("Silhouette", go.transform, mesh, new[] { pal }, ShadowCastingMode.On, false);
-        vis.layer = 2;
+        // personnage animé Starter Assets s'il est importé, sinon silhouette low-poly
+        const string SA = "Assets/Starter Assets/Runtime/ThirdPersonController/Character";
+        var model = AssetDatabase.LoadAssetAtPath<GameObject>(SA + "/Models/Armature.fbx");
+        var ctrl = AssetDatabase.LoadAssetAtPath<RuntimeAnimatorController>(SA + "/Animations/StarterAssetsThirdPerson.controller");
+        if (model != null && ctrl != null)
+        {
+            var vis = (GameObject)PrefabUtility.InstantiatePrefab(model);
+            vis.name = "Personnage";
+            vis.transform.SetParent(go.transform, false);
+            foreach (var t in vis.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = 2;
+            var anim = vis.GetComponent<Animator>();
+            if (anim == null) anim = vis.AddComponent<Animator>();
+            Avatar avatar = null;
+            foreach (var o in AssetDatabase.LoadAllAssetsAtPath(SA + "/Models/Armature.fbx")) if (o is Avatar av) avatar = av;
+            anim.avatar = avatar;
+            anim.runtimeAnimatorController = ctrl;
+            anim.applyRootMotion = false;
+            anim.cullingMode = AnimatorCullingMode.CullUpdateTransforms;
+            go.GetComponent<ThirdPersonController>().animator = anim;
+
+            // matériaux copiés dans _Project (les originaux du paquet restent intacts)
+            EnsureFolder(MatDir, "Personnage");
+            foreach (var smr in vis.GetComponentsInChildren<Renderer>(true))
+            {
+                var mats = smr.sharedMaterials;
+                for (int i = 0; i < mats.Length; i++)
+                {
+                    if (mats[i] == null) continue;
+                    string dst = $"{MatDir}/Personnage/{mats[i].name}.mat";
+                    var copy = AssetDatabase.LoadAssetAtPath<Material>(dst);
+                    if (copy == null) { AssetDatabase.CopyAsset(AssetDatabase.GetAssetPath(mats[i]), dst); copy = AssetDatabase.LoadAssetAtPath<Material>(dst); }
+                    mats[i] = copy;
+                }
+                smr.sharedMaterials = mats;
+            }
+
+            var ev = vis.AddComponent<CharacterAnimationEvents>();
+            var steps = new List<AudioClip>();
+            for (int i = 1; i <= 10; i++)
+            {
+                var clip = AssetDatabase.LoadAssetAtPath<AudioClip>($"{SA}/Sfx/Player_Footstep_{i:00}.wav");
+                if (clip != null) steps.Add(clip);
+            }
+            ev.footsteps = steps.ToArray();
+            ev.landing = AssetDatabase.LoadAssetAtPath<AudioClip>($"{SA}/Sfx/Player_Land.wav");
+            cc.height = 1.8f; cc.radius = 0.28f; cc.center = new Vector3(0f, 0.93f, 0f);
+        }
+        else
+        {
+            var mb = new MB(1);
+            var rnd = new System.Random(3);
+            Prism(mb, new Vector3(0f, 0.05f, 0f), new Vector3(0f, 1.0f, 0f), 0.36f, 0.24f, 10, C.Rose, 0, true);   // robe
+            Prism(mb, new Vector3(0f, 1.0f, 0f), new Vector3(0f, 1.25f, 0f), 0.24f, 0.2f, 10, C.Pink, 0, true);    // buste
+            Blob(mb, new Vector3(0f, 1.47f, 0f), new Vector3(0.21f, 0.23f, 0.21f), C.Cream, rnd, 0.03f);           // tête
+            Blob(mb, new Vector3(0f, 1.56f, -0.04f), new Vector3(0.23f, 0.17f, 0.23f), C.BarkD, rnd, 0.05f);      // cheveux
+            Blob(mb, new Vector3(0.08f, 1.5f, 0.19f), Vector3.one * 0.035f, C.BarkD, rnd, 0f);                     // yeux
+            Blob(mb, new Vector3(-0.08f, 1.5f, 0.19f), Vector3.one * 0.035f, C.BarkD, rnd, 0f);
+            Blob(mb, new Vector3(0.12f, 1.62f, 0.1f), Vector3.one * 0.06f, C.Red, rnd, 0.1f);                       // fleur dans les cheveux
+            var mesh = SaveMesh(mb.ToMesh("Joueur"));
+            var vis = MeshObject("Silhouette", go.transform, mesh, new[] { pal }, ShadowCastingMode.On, false);
+            vis.layer = 2;
+        }
         return go;
     }
 

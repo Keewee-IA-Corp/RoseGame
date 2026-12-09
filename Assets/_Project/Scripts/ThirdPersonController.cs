@@ -11,17 +11,23 @@ using UnityEngine.InputSystem;
 public class ThirdPersonController : MonoBehaviour
 {
     public Transform cameraTransform;
-    public Animator animator;              // optionnel (paramètres Speed, Grounded)
+    public Animator animator;              // optionnel : contrôleur Starter Assets (Speed, Grounded, Jump, FreeFall, MotionSpeed)
 
     [Header("Mouvement")]
-    public float walkSpeed = 3.2f;
-    public float runSpeed = 6.5f;
+    public float walkSpeed = 2.4f;         // proche des animations Starter Assets (marche 2, course 6)
+    public float runSpeed = 5.8f;
     public float acceleration = 14f;
     public float turnSpeed = 720f;         // degrés / seconde
 
     [Header("Saut")]
     public float jumpHeight = 1.1f;
     public float gravity = -22f;
+
+    [Header("Sol")]
+    public float groundCheckRadius = 0.3f;
+    public float groundCheckOffset = 0.1f;
+    public LayerMask groundMask = ~(1 << 2);
+    public float freeFallDelay = 0.2f;
 
     [Header("Sécurité")]
     public float respawnBelowY = -6f;
@@ -32,6 +38,13 @@ public class ThirdPersonController : MonoBehaviour
     CharacterController _cc;
     Vector3 _moveDir;
     float _verticalVelocity;
+    float _airTime;
+    float _inputAmount;
+    static readonly int SpeedId = Animator.StringToHash("Speed");
+    static readonly int GroundedId = Animator.StringToHash("Grounded");
+    static readonly int JumpId = Animator.StringToHash("Jump");
+    static readonly int FreeFallId = Animator.StringToHash("FreeFall");
+    static readonly int MotionSpeedId = Animator.StringToHash("MotionSpeed");
     Vector3 _spawnPos;
     Quaternion _spawnRot;
 
@@ -55,6 +68,7 @@ public class ThirdPersonController : MonoBehaviour
         Vector3 right = Vector3.Cross(Vector3.up, fwd);
         Vector3 wish = fwd * move.y + right * move.x;
         float amount = Mathf.Clamp01(wish.magnitude);
+        _inputAmount = amount;
         if (amount > 0.01f) wish /= wish.magnitude;
 
         float targetSpeed = amount * (sprint ? runSpeed : walkSpeed);
@@ -67,10 +81,13 @@ public class ThirdPersonController : MonoBehaviour
             transform.rotation = Quaternion.RotateTowards(transform.rotation, look, turnSpeed * dt);
         }
 
-        Grounded = _cc.isGrounded;
+        Vector3 feet = transform.position + Vector3.up * (groundCheckRadius - groundCheckOffset);
+        Grounded = _cc.isGrounded || (_verticalVelocity <= 0.5f && Physics.CheckSphere(feet, groundCheckRadius, groundMask, QueryTriggerInteraction.Ignore));
+        bool jumped = false;
         if (Grounded && _verticalVelocity < 0f) _verticalVelocity = -2f;
-        if (jump && Grounded) _verticalVelocity = Mathf.Sqrt(2f * jumpHeight * -gravity);
+        if (jump && Grounded) { _verticalVelocity = Mathf.Sqrt(2f * jumpHeight * -gravity); jumped = true; Grounded = false; }
         _verticalVelocity += gravity * dt;
+        _airTime = Grounded ? 0f : _airTime + dt;
 
         Vector3 velocity = _moveDir * CurrentSpeed + Vector3.up * _verticalVelocity;
         _cc.Move(velocity * dt);
@@ -79,8 +96,12 @@ public class ThirdPersonController : MonoBehaviour
 
         if (animator != null)
         {
-            animator.SetFloat("Speed", CurrentSpeed);
-            animator.SetBool("Grounded", Grounded);
+            animator.SetFloat(SpeedId, CurrentSpeed);
+            animator.SetFloat(MotionSpeedId, _inputAmount > 0.01f ? Mathf.Max(0.5f, _inputAmount) : 1f);
+            animator.SetBool(GroundedId, Grounded);
+            if (Grounded) animator.SetBool(JumpId, false);
+            if (jumped) animator.SetBool(JumpId, true);
+            animator.SetBool(FreeFallId, !Grounded && _airTime > freeFallDelay);
         }
     }
 
