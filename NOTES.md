@@ -51,7 +51,20 @@ Chaîne de fabrication (outils hors projet, dans `C:\Claude\Unity\_Outils`) :
 3. **Unity** : `AgentScripts/ImportSorciere.cs` (script eval) règle l'import Humanoid (avatar valide, 20 os) et crée `Sorciere.mat` (URP Lit, double face). Les animations Starter Assets passent par l'avatar Humanoid.
 4. `BuildLac.SetupCharacter` prend la sorcière si elle existe, sinon le robot. `BuildLac.SwapCharacter` remplace seulement le personnage dans la scène ouverte. CharacterController : hauteur 1,3 m, rayon 0,24 ; caméra visée à 1,15 m.
 
-Limites connues : dos bleu uni (TripoSR ne voit que la face), couleurs un peu ternes, la cape suit les jambes.
+Limites connues de la v1 : dos bleu uni (TripoSR ne voit que la face), couleurs ternes, visage plat, manches et cape collées au corps.
+
+### Version 2 (retouches demandées par Keewee)
+
+Tout est refait par un seul script, `_Outils/scripts/s10_v2.py`, à partir de `02_nettoye.blend` :
+- **Texture** recuite en 2048 px avec saturation ×1,28 et contraste +0,14.
+- **Tête en volume** : le visage plat de TripoSR est supprimé et remplacé par un ellipsoïde sculpté (menton, joues, nez) plus un cou ; texture = recadrage de l'image de face projeté (`Sorciere_visage.png`, matériau `Sorciere_visage`). → `05_tete_texture.blend`
+- **Vêtements décollés** : le maillage est découpé (fentes ouvertes, matériau double face) entre les manches et la robe (la manche reste attachée à l'épaule) et entre les bottes et la cape. Chaque morceau suit son os sans étirer les autres.
+- **Robe et cape** : 6 chaînes de 3 os `Jupe_{F,FL,BL,B,BR,FR}_{1,2,3}` sous Hips, poids calculés selon l'angle autour du bassin et la hauteur. Dans Unity, `SkirtDynamics` (Scripts) les écarte quand une cuisse avance, les fait traîner pendant la course et les soulève en tombant (sans physique, compatible WebGL).
+- Squelette → `06_rig_Apose.blend`, `07_rig_Tpose.blend`, export `Sorciere.fbx`.
+- `ImportSorciere.cs` impose la correspondance humanoïde os par os (l'auto-détection échouait avec les os de jupe).
+- Tests de pose dans Blender : `_Outils/scripts/pose_test.py` (bras levés, pas) et `pose_test2.py` (jambes seules, vue de côté).
+
+Difficultés : les poids automatiques collaient la moitié basse des manches à la robe (corrigé : la règle « robe » ne s'applique pas aux sommets du bras) ; le lissage des morceaux déchiquetait les bottes (corrigé : bottes classées par distance aux os, poids recalculés après la découpe) ; l'éditeur était resté en Play mode, ce qui bloquait la compilation (arrêter le Play mode avant de recompiler).
 
 | Outil | Licence |
 |---|---|

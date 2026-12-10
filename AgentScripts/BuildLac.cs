@@ -1263,9 +1263,11 @@ public static class BuildLac
         if (sorciere)
         {
             var mat = AssetDatabase.LoadAssetAtPath<Material>(SorciereDir + "/Sorciere.mat");
+            var face = AssetDatabase.LoadAssetAtPath<Material>(SorciereDir + "/Sorciere_visage.mat");
+            vis.AddComponent<SkirtDynamics>();
             foreach (var r in vis.GetComponentsInChildren<Renderer>(true))
             {
-                r.sharedMaterial = mat;
+                r.sharedMaterial = r.name.Contains("tete") && face != null ? face : mat;
                 if (r is SkinnedMeshRenderer smr) smr.updateWhenOffscreen = false;
             }
             // sorcière : 1,45 m chapeau compris
