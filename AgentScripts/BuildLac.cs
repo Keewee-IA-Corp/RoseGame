@@ -1212,54 +1212,8 @@ public static class BuildLac
         cc.slopeLimit = 42f;
         go.AddComponent<ThirdPersonController>();
 
-        // personnage animé Starter Assets s'il est importé, sinon silhouette low-poly
-        const string SA = "Assets/Starter Assets/Runtime/ThirdPersonController/Character";
-        var model = AssetDatabase.LoadAssetAtPath<GameObject>(SA + "/Models/Armature.fbx");
-        var ctrl = AssetDatabase.LoadAssetAtPath<RuntimeAnimatorController>(SA + "/Animations/StarterAssetsThirdPerson.controller");
-        if (model != null && ctrl != null)
-        {
-            var vis = (GameObject)PrefabUtility.InstantiatePrefab(model);
-            vis.name = "Personnage";
-            vis.transform.SetParent(go.transform, false);
-            foreach (var t in vis.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = 2;
-            var anim = vis.GetComponent<Animator>();
-            if (anim == null) anim = vis.AddComponent<Animator>();
-            Avatar avatar = null;
-            foreach (var o in AssetDatabase.LoadAllAssetsAtPath(SA + "/Models/Armature.fbx")) if (o is Avatar av) avatar = av;
-            anim.avatar = avatar;
-            anim.runtimeAnimatorController = ctrl;
-            anim.applyRootMotion = false;
-            anim.cullingMode = AnimatorCullingMode.CullUpdateTransforms;
-            go.GetComponent<ThirdPersonController>().animator = anim;
-
-            // matériaux copiés dans _Project (les originaux du paquet restent intacts)
-            EnsureFolder(MatDir, "Personnage");
-            foreach (var smr in vis.GetComponentsInChildren<Renderer>(true))
-            {
-                var mats = smr.sharedMaterials;
-                for (int i = 0; i < mats.Length; i++)
-                {
-                    if (mats[i] == null) continue;
-                    string dst = $"{MatDir}/Personnage/{mats[i].name}.mat";
-                    var copy = AssetDatabase.LoadAssetAtPath<Material>(dst);
-                    if (copy == null) { AssetDatabase.CopyAsset(AssetDatabase.GetAssetPath(mats[i]), dst); copy = AssetDatabase.LoadAssetAtPath<Material>(dst); }
-                    mats[i] = copy;
-                }
-                smr.sharedMaterials = mats;
-            }
-
-            var ev = vis.AddComponent<CharacterAnimationEvents>();
-            var steps = new List<AudioClip>();
-            for (int i = 1; i <= 10; i++)
-            {
-                var clip = AssetDatabase.LoadAssetAtPath<AudioClip>($"{SA}/Sfx/Player_Footstep_{i:00}.wav");
-                if (clip != null) steps.Add(clip);
-            }
-            ev.footsteps = steps.ToArray();
-            ev.landing = AssetDatabase.LoadAssetAtPath<AudioClip>($"{SA}/Sfx/Player_Land.wav");
-            cc.height = 1.8f; cc.radius = 0.28f; cc.center = new Vector3(0f, 0.93f, 0f);
-        }
-        else
+        // personnage animé (sorcière si elle est importée, sinon robot Starter Assets), sinon silhouette low-poly
+        if (!SetupCharacter(go))
         {
             var mb = new MB(1);
             var rnd = new System.Random(3);
@@ -1277,6 +1231,95 @@ public static class BuildLac
         return go;
     }
 
+
+    const string SA = "Assets/Starter Assets/Runtime/ThirdPersonController/Character";
+    const string SorciereDir = "Assets/_Project/Personnages/Sorciere";
+
+    // Installe le modèle animé sous "Joueur". Renvoie false si aucun modèle n'est disponible.
+    static bool SetupCharacter(GameObject go)
+    {
+        var cc = go.GetComponent<CharacterController>();
+        var ctrl = AssetDatabase.LoadAssetAtPath<RuntimeAnimatorController>(SA + "/Animations/StarterAssetsThirdPerson.controller");
+        string modelPath = SorciereDir + "/Sorciere.fbx";
+        var model = AssetDatabase.LoadAssetAtPath<GameObject>(modelPath);
+        bool sorciere = model != null;
+        if (!sorciere) { modelPath = SA + "/Models/Armature.fbx"; model = AssetDatabase.LoadAssetAtPath<GameObject>(modelPath); }
+        if (model == null || ctrl == null) return false;
+
+        var vis = (GameObject)PrefabUtility.InstantiatePrefab(model);
+        vis.name = "Personnage";
+        vis.transform.SetParent(go.transform, false);
+        foreach (var t in vis.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = 2;
+        var anim = vis.GetComponent<Animator>();
+        if (anim == null) anim = vis.AddComponent<Animator>();
+        Avatar avatar = null;
+        foreach (var o in AssetDatabase.LoadAllAssetsAtPath(modelPath)) if (o is Avatar av) avatar = av;
+        anim.avatar = avatar;
+        anim.runtimeAnimatorController = ctrl;
+        anim.applyRootMotion = false;
+        anim.cullingMode = AnimatorCullingMode.CullUpdateTransforms;
+        go.GetComponent<ThirdPersonController>().animator = anim;
+
+        if (sorciere)
+        {
+            var mat = AssetDatabase.LoadAssetAtPath<Material>(SorciereDir + "/Sorciere.mat");
+            foreach (var r in vis.GetComponentsInChildren<Renderer>(true))
+            {
+                r.sharedMaterial = mat;
+                if (r is SkinnedMeshRenderer smr) smr.updateWhenOffscreen = false;
+            }
+            // sorcière : 1,45 m chapeau compris
+            cc.height = 1.3f; cc.radius = 0.24f; cc.center = new Vector3(0f, 0.67f, 0f);
+        }
+        else
+        {
+            // matériaux copiés dans _Project (les originaux du paquet restent intacts)
+            EnsureFolder(MatDir, "Personnage");
+            foreach (var smr in vis.GetComponentsInChildren<Renderer>(true))
+            {
+                var mats = smr.sharedMaterials;
+                for (int i = 0; i < mats.Length; i++)
+                {
+                    if (mats[i] == null) continue;
+                    string dst = $"{MatDir}/Personnage/{mats[i].name}.mat";
+                    var copy = AssetDatabase.LoadAssetAtPath<Material>(dst);
+                    if (copy == null) { AssetDatabase.CopyAsset(AssetDatabase.GetAssetPath(mats[i]), dst); copy = AssetDatabase.LoadAssetAtPath<Material>(dst); }
+                    mats[i] = copy;
+                }
+                smr.sharedMaterials = mats;
+            }
+            cc.height = 1.8f; cc.radius = 0.28f; cc.center = new Vector3(0f, 0.93f, 0f);
+        }
+
+        var ev = vis.AddComponent<CharacterAnimationEvents>();
+        var steps = new List<AudioClip>();
+        for (int i = 1; i <= 10; i++)
+        {
+            var clip = AssetDatabase.LoadAssetAtPath<AudioClip>($"{SA}/Sfx/Player_Footstep_{i:00}.wav");
+            if (clip != null) steps.Add(clip);
+        }
+        ev.footsteps = steps.ToArray();
+        ev.landing = AssetDatabase.LoadAssetAtPath<AudioClip>($"{SA}/Sfx/Player_Land.wav");
+        return true;
+    }
+
+    static float CameraHeight(GameObject player) =>
+        player.GetComponentInChildren<Animator>() != null && player.GetComponent<CharacterController>().height < 1.5f ? 1.15f : 1.5f;
+
+    // Remplace seulement le personnage dans la scène ouverte, sans tout régénérer.
+    public static string SwapCharacter()
+    {
+        var go = GameObject.Find("Joueur");
+        if (go == null) return "Joueur introuvable";
+        for (int i = go.transform.childCount - 1; i >= 0; i--) Object.DestroyImmediate(go.transform.GetChild(i).gameObject);
+        if (!SetupCharacter(go)) return "aucun modèle";
+        var tpc = Object.FindAnyObjectByType<ThirdPersonCamera>();
+        if (tpc != null) tpc.targetOffset = new Vector3(0f, CameraHeight(go), 0f);
+        EditorSceneManager.MarkSceneDirty(go.scene);
+        EditorSceneManager.SaveScene(go.scene);
+        return "personnage : " + go.transform.GetChild(0).name + " / " + go.GetComponentInChildren<Animator>().avatar.name;
+    }
+
     static void BuildCamera(GameObject player)
     {
         var go = new GameObject("Main Camera") { tag = "MainCamera" };
@@ -1290,6 +1333,7 @@ public static class BuildLac
         data.antialiasing = AntialiasingMode.FastApproximateAntialiasing;
         var tpc = go.AddComponent<ThirdPersonCamera>();
         tpc.target = player.transform;
+        tpc.targetOffset = new Vector3(0f, CameraHeight(player), 0f);
         tpc.pitch = 12f;
         tpc.distance = 5.5f;
         tpc.yaw = player.transform.eulerAngles.y;
