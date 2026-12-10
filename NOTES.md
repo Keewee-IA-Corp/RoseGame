@@ -38,6 +38,26 @@ Commandes du joueur :
 Nettoyage du paquet : supprimés `Sample`, `TutorialInfo`, `Editor`, `Runtime/FirstPersonController`, `Runtime/Settings`, `Runtime/SpaceRobotKyle`, `Runtime/Mobile`, matériaux Built-in. Les matériaux du personnage sont copiés dans `Assets/_Project/Materials/Personnage` (originaux intacts). Textures du personnage limitées à 1024 px pour WebGL.
 Le contrôleur du paquet (`StarterAssets.ThirdPersonController`) n'est pas utilisé : notre `ThirdPersonController` pilote l'Animator (paramètres Speed, Grounded, Jump, FreeFall, MotionSpeed).
 
+## Étape 2 (10 décembre 2026) : la sorcière bleue de Rose
+
+Personnage jouable créé à partir de `References/RosePerso.png` (vue de face), sans service payant. Meshy écarté (téléchargement réservé au compte pro), Hunyuan3D écarté (sa licence exclut l'Union européenne).
+
+Chaîne de fabrication (outils hors projet, dans `C:\Claude\Unity\_Outils`) :
+1. **TripoSR** (VAST-AI, licence MIT) dans un venv Python 3.13 + PyTorch CUDA (RTX 4060 Ti 8 Go). `torchmcubes` ne compile pas sans MSVC/CUDA : remplacé par `shim/torchmcubes.py` (scikit-image). Correctif local dans `tsr/bake_texture.py` (tenseur laissé sur le CPU).
+2. **Blender 5.3** en ligne de commande, scripts dans `_Outils/scripts`, fichiers dans `_Outils/Sorciere` :
+   - `s01_import.py` : import brut et rendus → `01_brut.blend`
+   - `s02_clean.py` : orientation (face vers -Y, pieds à z = 0, 1,45 m), morceaux détachés supprimés, 14 000 triangles, UV, texture 1024 px cuite depuis la version haute ; l'image de face est **projetée** sur les surfaces tournées vers l'avant (yeux, broche, ceinture nets) → `02_nettoye.blend`
+   - `s03_rig.py` : squelette aux noms Unity (Hips, Spine, Chest, Neck, Head, Left/Right Shoulder, UpperArm, LowerArm, Hand, UpperLeg, LowerLeg, Foot, Toes) placé d'après des repères de l'image, poids automatiques nettoyés (les bras ne tirent que les manches, le chapeau suit la tête), passage en T-pose → `03_rig_Apose.blend`, `04_rig_Tpose.blend`, `Sorciere.fbx`
+3. **Unity** : `AgentScripts/ImportSorciere.cs` (script eval) règle l'import Humanoid (avatar valide, 20 os) et crée `Sorciere.mat` (URP Lit, double face). Les animations Starter Assets passent par l'avatar Humanoid.
+4. `BuildLac.SetupCharacter` prend la sorcière si elle existe, sinon le robot. `BuildLac.SwapCharacter` remplace seulement le personnage dans la scène ouverte. CharacterController : hauteur 1,3 m, rayon 0,24 ; caméra visée à 1,15 m.
+
+Limites connues : dos bleu uni (TripoSR ne voit que la face), couleurs un peu ternes, la cape suit les jambes.
+
+| Outil | Licence |
+|---|---|
+| TripoSR (code et poids `stabilityai/TripoSR`) | MIT |
+| Blender | GPL (outil seulement, les fichiers produits sont libres) |
+
 ## Commandes utiles
 
 ```bash
@@ -45,6 +65,8 @@ unity command script run --file AgentScripts/BuildLac.cs --entry BuildLac.All --
 unity command capture game_view --source camera --output-path Screenshots/lac.png
 unity command editor.playmode start   # puis : unity command script eval --file AgentScripts/ProbeJump.cs
 unity command console status
+unity command script eval --file AgentScripts/ImportSorciere.cs
+unity command script run --file AgentScripts/BuildLac.cs --entry BuildLac.SwapCharacter
 ```
 
 ## Vérifications faites
